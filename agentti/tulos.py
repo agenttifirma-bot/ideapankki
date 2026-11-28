@@ -46,7 +46,7 @@ _AITA = re.compile(r"```[A-Za-z]*[ \t]*\n?(.*?)```", re.DOTALL)
 
 
 def _jasenna_json(teksti):
-    """Kokeilee jarjestyksessa: koko teksti, ensimmaisen aidan sisalto, ensimmainen tasapainoinen {...}-olio.
+    """Kokeilee jarjestyksessa: koko teksti, ensimmaisen aidan sisalto, ensimmainen tasapainoinen {...}-olio, jolla on 'tila'.
     Palauttaa jasennetyn arvon tai nostaa ValueErrorin (sisaltoa ei liiteta virheeseen)."""
     teksti = teksti.strip()
     try:
@@ -59,13 +59,33 @@ def _jasenna_json(teksti):
             return json.loads(m.group(1).strip())
         except ValueError:
             pass
-    alku = teksti.find("{")
-    if alku >= 0:
-        try:
-            return json.JSONDecoder().raw_decode(teksti, alku)[0]
-        except ValueError:
-            pass
+    arvo = _poimi_olio(teksti)
+    if arvo is not None:
+        return arvo
     raise ValueError("ei_json")
+
+
+_POIMINTA_YRITYKSET = 20
+
+
+def _poimi_olio(teksti):
+    """Ensimmainen tasapainoinen {...}-olio, jolla on kentta 'tila' (enintaan _POIMINTA_YRITYKSET aloituskohtaa).
+
+    Ohittaa selityksen aaltosulkeet ("Arvio {luonnos}: {...}") ja olion sisaosat. Katkennutta JSONia ei korjata.
+    Palauttaa None, jos sopivaa oliota ei loydy."""
+    dekooderi = json.JSONDecoder()
+    alku = teksti.find("{")
+    yrityksia = 0
+    while alku != -1 and yrityksia < _POIMINTA_YRITYKSET:
+        yrityksia += 1
+        try:
+            arvo, _ = dekooderi.raw_decode(teksti, alku)
+        except ValueError:
+            arvo = None
+        if isinstance(arvo, dict) and "tila" in arvo:
+            return arvo
+        alku = teksti.find("{", alku + 1)
+    return None
 
 
 def lue(teksti, sisalto_skeema):

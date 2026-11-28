@@ -122,6 +122,22 @@ class TulosAitaTesti(unittest.TestCase):
         teksti = 'Tulos on {"tila": "ok", "sisalto": {"t": "}{"}} ja muuta {"x": 1}'
         self.assertEqual(self.t(teksti), "}{")
 
+    def test_aaltosulkeet_selityksessa_ennen_oliota(self):
+        # PR #3:sta: ensimmainen { ei aina aloita JSON-oliota.
+        self.assertEqual(self.t("Tassa arvio {ei json}:\n" + OK_JSON + "\nValmis."), "a")
+
+    def test_aita_ilman_jsonia_ennen_oikeaa_oliota(self):
+        self.assertEqual(self.t("Komento:\n```sh\nls\n```\nTulos:\n" + OK_JSON), "a")
+
+    def test_poimittu_vaara_muoto_on_skeemavirhe(self):
+        # PR #3:sta: tekstin seasta poimittu olio tarkistetaan skeemaa vasten kuten muutkin.
+        with self.assertRaises(tulos.TulosVirhe) as e:
+            tulos.lue('Arvio: {"tila": "ok", "sisalto": {"t": 1}}', SIS)
+        self.assertEqual(e.exception.koodi, "llm_skeema")
+
+    def test_katkennut_json_on_edelleen_virhe(self):
+        self.ei_json(OK_JSON[:-6])
+
     def test_rikkinainen_json_aidassa(self):
         self.ei_json('Tassa:\n```json\n{"tila": "ok", "sisalto": {"t": "a"}\n```\nloppu')
 
